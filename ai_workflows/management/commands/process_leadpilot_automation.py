@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from ai_workflows.automation import enabled_for, queue_transaction
 from ai_workflows.engine import transaction_review
-from ai_workflows.leadpilot_bridge import LeadPilotBridgeError, check_review, start_review
+from ai_workflows.leadpilot_bridge import LeadPilotBridgeError, check_review, save_poll, start_review
 from ai_workflows.models import AgentRecommendation, LeadPilotReview, TransactionCase
 
 
@@ -92,18 +92,13 @@ class Command(BaseCommand):
         polled = 0
         for review in LeadPilotReview.objects.filter(
             workspace_id=workspace,
-            status__in=("queued", "running", "retrying", "submitting", "pending"),
-        ).exclude(remote_run_id="").order_by("updated_at")[:max(0, min(options["poll_limit"], 100))]:
+            actions_settled=False,
+            status__in=("queued", "running", "retrying", "submitting", "pending", "awaiting_approval", "approved", "completed"),
+        ).exclude(reference__startswith="phase9:").exclude(remote_run_id="").order_by("updated_at")[:max(0, min(options["poll_limit"], 100))]:
             try:
-                result = check_review(review)
+                save_poll(review, check_review(review))
             except LeadPilotBridgeError:
                 continue
-            review.status = str(result.get("status") or "running")[:30]
-            outcome = result.get("result")
-            if isinstance(outcome, (dict, list)):
-                review.result_json = outcome
-            review.error_message = str(result.get("error") or "")[:300]
-            review.save(update_fields=["status", "result_json", "error_message", "updated_at"])
             polled += 1
 
         self.stdout.write("Submitted {} LeadPilot reviews, refreshed {} statuses; daily cap {}.".format(

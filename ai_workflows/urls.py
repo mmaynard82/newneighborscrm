@@ -1,7 +1,8 @@
 from django.urls import path
-from . import views
+from . import phase9, views
 
 urlpatterns = [
+    path("leadpilot/phase9/", phase9.verification, name="leadpilot_phase9"),
     path("", views.workbench, name="ai_workbench"),
     path("field/appointments/new/", views.field_appointment_new, name="field_appointment_new"),
     path("field/appointments/<int:appointment_id>/edit/", views.field_appointment_edit, name="field_appointment_edit"),

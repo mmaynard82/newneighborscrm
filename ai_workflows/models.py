@@ -105,6 +105,8 @@ class LeadPilotReview(models.Model):
     transaction = models.ForeignKey(TransactionCase, on_delete=models.CASCADE, null=True, blank=True, related_name="leadpilot_reviews")
     reference = models.CharField(max_length=150, unique=True)
     remote_run_id = models.CharField(max_length=36, blank=True)
+    actions_settled = models.BooleanField(default=False)
+    action_statuses = models.JSONField(default=dict, blank=True)
     status = models.CharField(max_length=30, default="pending")
     result_json = models.JSONField(default=dict, blank=True)
     error_message = models.CharField(max_length=300, blank=True)
