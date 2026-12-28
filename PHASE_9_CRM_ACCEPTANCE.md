@@ -1,0 +1,22 @@
+# Residential seller verification in New Neighbors
+
+Companion to [LeadPilot Phase 9 acceptance](https://github.com/mmaynard82/aiagent/blob/c091a4c56b88ad04c97882cebe5340954fd771b9/PHASE_9_ACCEPTANCE.md). This manual exercise can consume AI credits. Never use customer records, send messages, call, invite attendees, or activate automation.
+
+## Prepare an isolated test deployment
+
+1. Apply `python manage.py migrate` and deploy the updated CRM, LeadPilot web app and both workers. Use an empty, dedicated CRM test workspace and an isolated LeadPilot workspace. Confirm their existing test bridge mapping and HTTPS authentication. Leave production settings and credentials untouched. Never paste a token into a form, screenshot or report.
+2. On the **test CRM server only**, set `LEADPILOT_PHASE9_TEST_WORKSPACE_ID` to the CRM workspace ID already mapped by `LEADPILOT_CRM_WORKSPACE_ID`. Set `LEADPILOT_PHASE9_PROJECT_UUID` to the LeadPilot draft project's UUID. Keep `LEADPILOT_AUTOMATION_ENABLED=false` and scheduled automation off. Restart the test CRM. Sign in as an owner with exactly one active membership. An unset test ID disables the page. The operator must independently verify this workspace is isolated before designating it for testing.
+3. In LeadPilot confirm the draft is unpaused, requires the New Neighbors bridge, uses the enabled three-member lead conversion team, requires final human approval and has automation off. Inspect existing successful evidence for each selected provider. For Gmail check the unsent self-draft. For Calendar check availability, the attendee-free test event and event-write scope. Clean up test artifacts manually where supported. Evidence does not establish current OAuth validity.
+
+## Exercise the bridge
+
+1. Open **Agent Field Desk → Synthetic seller verification** or `/ai-workbench/leadpilot/phase9/`. Choose **Start new synthetic run** once. Record the generated `phase9:PROJECT_UUID:TEST_ID` and team run ID. The CRM sends only the lead kind, generated reference, title “Synthetic seller” and summary “Fictional, no contact or consent”. If unconfirmed, inspect LeadPilot by reference before any new attempt.
+2. After receipt, select **Check idempotency**. Expect the same run ID and one work item and run in LeadPilot. Stop on mismatch. Confirm the server's fixed scenario and empty details. Verify all three agents finish, identify missing contact and consent and wait at team approval with no execution. If fewer than two internal human reviews are proposed, leave verification incomplete and start a fresh run.
+3. Manually approve the team in LeadPilot. Check that each action awaits a separate decision. Use **Refresh run and actions** now and after each decision. Compare the IDs and statuses with LeadPilot by ID regardless of order. The CRM performs authenticated GETs only when manually refreshed for this test. Team approval alone does not complete verification.
+4. In LeadPilot manually approve and queue exactly one internal human review and reject all others. Expect one completed durable job, one execution audit, no external effect and no jobs on rejected actions. Reload original queued URLs and check for stale alerts. Refresh the CRM until the team shows `approved`, one action shows `executed` and all others show `rejected`. Executed here means internal review only. Record the IDs and decisions.
+5. As LeadPilot workspace owner submit the run ID under **Controlled seller verification**. Expect dated evidence, a durable safety event and 9 of 11 checks if the earlier eight still pass. Confirm recorded actions match, no probe hold remains and both activation checks remain outstanding. A mismatched or incomplete verification must return 409 and clear the current check while preserving safety history.
+6. Only in this isolated workspace, use a separate synthetic run to test the real workspace-wide emergency stop before dispatch. Verify new submissions show 423, approved work cannot execute and the blocked audit and safety event exist. Release only the test hold manually. Verify no automatic retry or activation. A hold cannot recall an in-flight call. Repeat verification after settings changes. Remove the CRM test opt-in and restart when finished.
+
+## Local regression
+
+Run `python manage.py test ai_workflows` with the development settings. The Phase 9 tests mock the bridge and use a temporary test database. Live workers, provider evidence and durable audits require the isolated operator procedure above.

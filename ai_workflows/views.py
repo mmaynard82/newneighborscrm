@@ -1,3 +1,6 @@
+from django.http import Http404
+from .phase9 import project_prefix
+from .leadpilot_bridge import save_poll
 from django.contrib.auth.decorators import login_required
 from django.db import transaction as db_transaction
 from django.http import HttpResponseBadRequest
@@ -17,7 +20,8 @@ def workbench(request):
     from .models import FieldAppointment, LeadPilotReview
     return render(request, "ai_workflows/workbench.html", {
         "appointments": FieldAppointment.objects.filter(workspace=workspace, status="scheduled", starts_at__gte=timezone.now()).select_related("lead__person", "assigned_agent", "transaction").order_by("starts_at")[:12],
-        "remote_reviews": LeadPilotReview.objects.filter(workspace=workspace).select_related("lead__person", "transaction").order_by("-created_at")[:12],
+        "phase9_enabled": bool(project_prefix(request.user, workspace)),
+        "remote_reviews": LeadPilotReview.objects.filter(workspace=workspace).exclude(reference__startswith="phase9:").select_related("lead__person", "transaction").order_by("-created_at")[:12],
         "leads": Lead.objects.filter(workspace=workspace, lead_type__in=REAL_ESTATE_ONLY_LEAD_TYPES).select_related("person").order_by("-created_at")[:40],
         "cases": TransactionCase.objects.filter(workspace=workspace).order_by("-created_at")[:50],
         "recommendations": AgentRecommendation.objects.filter(workspace=workspace).order_by("-created_at")[:30],
@@ -311,20 +315,20 @@ def leadpilot_start_transaction(request, case_id):
 def leadpilot_refresh(request, review_id):
     workspace = single_workspace_for(request.user)
     review = get_object_or_404(LeadPilotReview, pk=review_id, workspace=workspace)
+    synthetic = review.reference.startswith("phase9:")
+    if synthetic:
+        prefix = project_prefix(request.user, workspace)
+        if not prefix or not review.reference.startswith(prefix) or review.lead_id or review.transaction_id:
+            raise Http404
     if not review.remote_run_id:
         messages.warning(request, "No remote run is connected to this review.")
     else:
         try:
-            response = check_review(review)
+            save_poll(review, check_review(review))
         except LeadPilotBridgeError as exc:
             messages.error(request, str(exc))
-        else:
-            review.status = response.get("status", "pending")[:30]
-            result = response.get("result")
-            if isinstance(result, (dict, list)):
-                review.result_json = result
-            review.error_message = str(response.get("error") or "")[:300]
-            review.save(update_fields=["status", "result_json", "error_message", "updated_at"])
+    if synthetic:
+        return redirect("leadpilot_phase9")
     if review.transaction_id:
         return redirect("ai_transaction_detail", case_id=review.transaction_id)
     return redirect("ai_workbench")

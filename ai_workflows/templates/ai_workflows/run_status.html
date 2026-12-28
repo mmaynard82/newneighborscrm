@@ -1,0 +1,9 @@
+<p>Team run <code>{{ review.remote_run_id|default:"—" }}</code> <span class="pill">{{ review.status }}</span></p>
+{% if review.action_statuses %}
+<table>
+  <thead><tr><th>Action ID</th><th>Action status</th></tr></thead>
+  <tbody>{% for id, status in review.action_statuses.items %}
+    <tr><td><code>{{ id }}</code></td><td>{{ status }}</td></tr>
+  {% endfor %}</tbody>
+</table>
+{% else %}<p class="muted">No individual actions recorded.</p>{% endif %}

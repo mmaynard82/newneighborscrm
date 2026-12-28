@@ -319,14 +319,14 @@ class ProactiveLeadPilotAutomationTests(TestCase):
         lead = Lead.objects.create(workspace=self.workspace, person=person, lead_type="buyer")
         with override_settings(LEADPILOT_AUTOMATION_DAILY_CAP=1):
             with patch("ai_workflows.management.commands.process_leadpilot_automation.start_review", return_value={"run_id":"bb5e496b-3654-4d65-9c06-ce1172d6bc12","status":"queued"}) as start:
-                with patch("ai_workflows.management.commands.process_leadpilot_automation.check_review", return_value={"status":"awaiting_approval","result":{"summary":"Draft for approval"}}) as poll:
+                with patch("ai_workflows.management.commands.process_leadpilot_automation.check_review", return_value={"run_id":"bb5e496b-3654-4d65-9c06-ce1172d6bc12","actions":[],"status":"awaiting_approval","result":{"summary":"Draft for approval"}}) as poll:
                     call_command("process_leadpilot_automation")
                     call_command("process_leadpilot_automation")
         review = LeadPilotReview.objects.get(lead=lead)
         self.assertEqual(review.status, "awaiting_approval")
         self.assertEqual(review.result_json["summary"], "Draft for approval")
         self.assertEqual(start.call_count, 1)
-        self.assertEqual(poll.call_count, 1)
+        self.assertEqual(poll.call_count, 2)
 
     def test_disabled_automation_creates_no_ai_reviews(self):
         from django.test import override_settings

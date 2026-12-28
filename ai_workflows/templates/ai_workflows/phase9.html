@@ -1,0 +1,31 @@
+{% extends "ai_workflows/base.html" %}
+{% block content %}
+<h1>Synthetic seller verification</h1>
+{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+<section class="card">
+  <p>Test workspace only. Fictional seller without contact or consent. Runs may consume AI credits.
+  Keep automation off. Human approval is required in LeadPilot for the team and each action.</p>
+  <form method="post">{% csrf_token %}
+    <input type="hidden" name="ticket" value="{{ ticket }}">
+    <button name="operation" value="start">Start new synthetic run</button>
+  </form>
+</section>
+{% for review in reviews %}
+<section class="card">
+  <p><code>{{ review.reference }}</code></p>
+  {% include "ai_workflows/run_status.html" %}
+  {% if review.remote_run_id %}
+    <p>Refresh after team approval until every action is resolved. An executed internal review does not contact anyone.</p>
+    <div class="actions">
+      <form method="post">{% csrf_token %}
+        <input type="hidden" name="id" value="{{ review.pk }}">
+        <button name="operation" value="repeat">Check idempotency</button>
+      </form>
+      <form method="post" action="{% url 'leadpilot_refresh' review.pk %}">{% csrf_token %}
+        <button>Refresh run and actions</button>
+      </form>
+    </div>
+  {% else %}<p>Inspect LeadPilot before starting another run.</p>{% endif %}
+</section>
+{% endfor %}
+{% endblock %}

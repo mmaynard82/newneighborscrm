@@ -2,7 +2,7 @@
 <p class="muted">Ask the existing Real Estate Transaction Coordination Team to review confirmed dates, missing information and next steps. Agent recommendations require human review; nothing is automatically sent or signed.</p>
 <form method="post" action="{% url 'leadpilot_start_transaction' case.pk %}">{% csrf_token %}<button type="submit">Ask LeadPilot AI to review this transaction</button></form>
 {% if messages %}{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}{% endif %}
-{% for review in remote_reviews %}<div style="padding:12px 0;border-bottom:1px solid #e5e7eb"><strong>Review {{ review.created_at|date:"M j, Y g:i A" }}</strong> <span class="pill">{{ review.status }}</span>
+{% for review in remote_reviews %}<div style="padding:12px 0;border-bottom:1px solid #e5e7eb"><strong>Review {{ review.created_at|date:"M j, Y g:i A" }}</strong> {% include "ai_workflows/run_status.html" %}
 {% if review.error_message %}<p role="alert">{{ review.error_message }}</p>{% endif %}
 <form method="post" action="{% url 'leadpilot_refresh' review.pk %}">{% csrf_token %}<button type="submit">Refresh status</button></form>
 {% if review.result_json %}<div style="padding:12px;background:#f8fafc;border-radius:8px"><strong>AI draft action plan</strong>

@@ -5,10 +5,19 @@ CRM retrieves draft output for manual inspection.
 """
 import json
 import os
+import re
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+# Never forward the bearer header to a redirect target.
+urlopen = build_opener(NoRedirect).open
 
 
 class LeadPilotBridgeError(Exception):
@@ -43,13 +52,17 @@ def _call(*, workspace_id, method, path, payload=None):
     except HTTPError as exc:
         if exc.code in (401, 403):
             raise LeadPilotBridgeError("LeadPilot rejected integration access. Check the matching API tokens.") from exc
+        if exc.code == 423:
+            raise LeadPilotBridgeError("LeadPilot is on hold (423). No automated retry.") from exc
         if exc.code == 409:
-            raise LeadPilotBridgeError("Required LeadPilot real estate team is unavailable, disabled or awaiting review. Verify its setup.") from exc
+            raise LeadPilotBridgeError("LeadPilot conflict (409). Check the project, team and approval settings.") from exc
         raise LeadPilotBridgeError("LeadPilot could not accept the review (HTTP {}). Check both applications.".format(exc.code)) from exc
     except (URLError, TimeoutError, OSError, ValueError) as exc:
         raise LeadPilotBridgeError("LeadPilot is unreachable or returned an invalid response. Check LeadPilot before retrying.") from exc
     if not isinstance(result, dict) or not isinstance(result.get("run_id"), str):
         raise LeadPilotBridgeError("LeadPilot returned an incomplete response. Check its dashboard.")
+    if token in json.dumps(result, ensure_ascii=False):
+        raise LeadPilotBridgeError("Unsafe bridge response discarded.")
     return result
 
 
@@ -91,3 +104,47 @@ def check_review(review):
     if not review.remote_run_id:
         raise LeadPilotBridgeError("No LeadPilot review has been started.")
     return _call(workspace_id=review.workspace_id, method="GET", path="reviews/" + review.remote_run_id)
+
+
+def synthetic_seller(review):
+    return _call(workspace_id=review.workspace_id, method="POST", path="reviews", payload={
+        "kind": "lead",
+        "reference": review.reference,
+        "title": "Synthetic seller",
+        "summary": "Fictional, no contact or consent",
+    })
+
+
+def save_poll(review, response):
+    """Validate the entire snapshot before replacing any previously observed state."""
+    if response.get("run_id") != review.remote_run_id:
+        raise LeadPilotBridgeError("LeadPilot returned a different run.")
+    status = response.get("status")
+    if not isinstance(status, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,30}", status):
+        raise LeadPilotBridgeError("Invalid LeadPilot team status.")
+    if "actions" in response:
+        actions = response["actions"]
+        if not isinstance(actions, list):
+            raise LeadPilotBridgeError("Invalid LeadPilot actions.")
+        snapshot = {}
+        for item in actions:
+            if not isinstance(item, dict):
+                raise LeadPilotBridgeError("Invalid LeadPilot action.")
+            key, value = item.get("action_id"), item.get("status")
+            if (not isinstance(key, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", key)
+                    or key in snapshot or not isinstance(value, str)
+                    or not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", value)):
+                raise LeadPilotBridgeError("Invalid or duplicate LeadPilot action.")
+            snapshot[key] = value
+        review.action_statuses = snapshot
+        review.actions_settled = (
+            status in {"approved", "completed"} and bool(snapshot)
+            and all(value in {"executed", "rejected"} for value in snapshot.values())
+        )
+    elif review.reference.startswith("phase9:"):
+        raise LeadPilotBridgeError("Missing Phase 9 action snapshot. Check the LeadPilot version.")
+    review.status = status
+    if isinstance(response.get("result"), (dict, list)):
+        review.result_json = response["result"]
+    review.error_message = "LeadPilot reported a run error." if response.get("error") else ""
+    review.save(update_fields=["status", "result_json", "action_statuses", "actions_settled", "error_message", "updated_at"])

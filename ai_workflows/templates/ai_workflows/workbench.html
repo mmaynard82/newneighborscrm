@@ -2,6 +2,7 @@
 {% block content %}
 <div class="topbar">
   <h1>Agent Field Desk</h1>
+  {% if phase9_enabled %}<a class="btn secondary" href="{% url 'leadpilot_phase9' %}">Synthetic seller verification</a>{% endif %}
   <p class="muted">A sales agent's day: connect, show, offer, contract, close. LeadPilot prepares draft guidance—your team makes the decisions.</p>
   {% if messages %}{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}{% endif %}
   <div class="actions">
@@ -47,7 +48,7 @@
   {% for review in remote_reviews %}
     <div style="padding:16px 0;border-bottom:1px solid #e5e7eb">
       <strong>{% if review.lead %}Lead: {{ review.lead.person }}{% elif review.transaction %}Transaction: {{ review.transaction.title }}{% endif %}</strong>
-      <span class="pill">{{ review.status }}</span>
+      {% include "ai_workflows/run_status.html" %}
       {% if review.error_message %}<p role="alert">{{ review.error_message }}</p>{% endif %}
       <div class="actions"><form method="post" action="{% url 'leadpilot_refresh' review.pk %}">{% csrf_token %}<button type="submit">Refresh AI result</button></form></div>
       {% if review.result_json %}
