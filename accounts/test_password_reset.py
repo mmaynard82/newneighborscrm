@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core import mail
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 from .models import PasswordResetBudget
@@ -55,6 +55,36 @@ class PasswordResetTests(TestCase):
         self.assertTemplateUsed(self.client.get(reverse("password_reset_done")), "registration/crm_password_reset_done.html")
         self.assertTemplateUsed(self.client.get(reverse("password_reset_complete")), "registration/crm_password_reset_complete.html")
         self.assertTrue(self.client.login(username=self.user.username, password="AfterReset!59"))
+
+    @override_settings(CSRF_COOKIE_SECURE=True, CSRF_TRUSTED_ORIGINS=["https://crm.example.test"])
+    def test_https_password_reset_forms_preserve_csrf_protection(self):
+        client = Client(enforce_csrf_checks=True)
+        host = "crm.example.test"
+        origin = "https://" + host
+        page = client.get(self.url, secure=True, HTTP_HOST=host)
+        self.assertEqual(page["Referrer-Policy"], "same-origin")
+        self.assertNotContains(page, 'content="no-referrer"')
+        csrf = client.cookies["csrftoken"].value
+        data = {"email": self.user.email, "csrfmiddlewaretoken": csrf}
+        # An untrusted origin and a missing token still fail.
+        self.assertEqual(client.post(self.url, data, secure=True, HTTP_HOST=host, HTTP_ORIGIN="https://foreign.example.test").status_code, 403)
+        self.assertEqual(client.post(self.url, {"email": self.user.email}, secure=True, HTTP_HOST=host, HTTP_ORIGIN=origin).status_code, 403)
+        # Simulate a browser using the same-origin referrer fallback.
+        result = client.post(self.url, data, secure=True, HTTP_HOST=host, HTTP_REFERER=origin + self.url)
+        self.assertEqual(result.status_code, 302)
+        self.assertEqual(len(mail.outbox), 1)
+        link = re.search(r"https://crm\.example\.test(/accounts/reset/\S+)", mail.outbox[0].body).group(1)
+        redirect = client.get(link, secure=True, HTTP_HOST=host)
+        self.assertEqual(redirect["Referrer-Policy"], "no-referrer")
+        confirm = client.get(redirect.url, secure=True, HTTP_HOST=host)
+        self.assertEqual(confirm["Referrer-Policy"], "same-origin")
+        self.assertNotContains(confirm, 'content="no-referrer"')
+        data = {"new_password1": "AfterReset!59", "new_password2": "AfterReset!59",
+                "csrfmiddlewaretoken": client.cookies["csrftoken"].value}
+        result = client.post(redirect.url, data, secure=True, HTTP_HOST=host, HTTP_REFERER=origin + redirect.url)
+        self.assertEqual(result.status_code, 302)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("AfterReset!59"))
 
     def test_unknown_inactive_unusable_and_throttled_receive_generic_response(self):
         get_user_model().objects.create_user("inactive", email="inactive@example.test", password="Password!5", is_active=False)
