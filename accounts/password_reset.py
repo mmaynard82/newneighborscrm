@@ -92,7 +92,7 @@ class CRMPasswordResetForm(PasswordResetForm):
 
 class PasswordResetRequestView(auth_views.PasswordResetView):
     form_class = CRMPasswordResetForm
-    template_name = "registration/password_reset_form.html"
+    template_name = "registration/crm_password_reset_form.html"
     email_template_name = "registration/password_reset_email.txt"
     subject_template_name = "registration/password_reset_subject.txt"
 
@@ -118,7 +118,7 @@ class PasswordResetRequestView(auth_views.PasswordResetView):
 
 
 class PasswordResetConfirmView(auth_views.PasswordResetConfirmView):
-    template_name = "registration/password_reset_confirm.html"
+    template_name = "registration/crm_password_reset_confirm.html"
     post_reset_login = False
 
     def dispatch(self, request, *args, **kwargs):

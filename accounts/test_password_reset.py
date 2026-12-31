@@ -28,6 +28,7 @@ class PasswordResetTests(TestCase):
 
     def test_login_link_and_disabled_state(self):
         self.assertContains(self.client.get(reverse("login")), self.url)
+        self.assertTemplateUsed(self.client.get(self.url), "registration/crm_password_reset_form.html")
         with override_settings(CRM_PASSWORD_RESET_ENABLED=False):
             self.assertContains(self.client.get(self.url), "not configured yet")
             self.assertEqual(self.client.post(self.url, {"email": self.user.email}).status_code, 503)
@@ -48,7 +49,11 @@ class PasswordResetTests(TestCase):
         self.assertRedirects(response, reverse("password_reset_complete"))
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password("AfterReset!59"))
-        self.assertContains(self.client.get(link, follow=True), "Reset link unavailable")
+        invalid = self.client.get(link, follow=True)
+        self.assertContains(invalid, "Reset link unavailable")
+        self.assertTemplateUsed(invalid, "registration/crm_password_reset_confirm.html")
+        self.assertTemplateUsed(self.client.get(reverse("password_reset_done")), "registration/crm_password_reset_done.html")
+        self.assertTemplateUsed(self.client.get(reverse("password_reset_complete")), "registration/crm_password_reset_complete.html")
         self.assertTrue(self.client.login(username=self.user.username, password="AfterReset!59"))
 
     def test_unknown_inactive_unusable_and_throttled_receive_generic_response(self):

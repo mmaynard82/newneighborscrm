@@ -24,7 +24,7 @@ urlpatterns = [
     path("accounts/password-reset/", PasswordResetRequestView.as_view(), name="password_reset"),
     path(
         "accounts/password-reset/done/",
-        auth_views.PasswordResetDoneView.as_view(template_name="registration/password_reset_done.html"),
+        auth_views.PasswordResetDoneView.as_view(template_name="registration/crm_password_reset_done.html"),
         name="password_reset_done",
     ),
     path(
@@ -34,7 +34,7 @@ urlpatterns = [
     ),
     path(
         "accounts/reset/done/",
-        auth_views.PasswordResetCompleteView.as_view(template_name="registration/password_reset_complete.html"),
+        auth_views.PasswordResetCompleteView.as_view(template_name="registration/crm_password_reset_complete.html"),
         name="password_reset_complete",
     ),
 
