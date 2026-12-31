@@ -34,3 +34,12 @@ class Membership(models.Model):
 
     def __str__(self):
         return f"{self.user} — {self.workspace} ({self.role})"
+
+
+
+class PasswordResetBudget(models.Model):
+    """Fixed-window counters keyed by a server-secret HMAC, not raw addresses."""
+
+    key = models.CharField(max_length=64, primary_key=True, serialize=False)
+    hour = models.PositiveBigIntegerField(db_index=True)
+    count = models.PositiveIntegerField(default=0)
