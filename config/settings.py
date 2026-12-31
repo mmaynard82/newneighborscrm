@@ -162,3 +162,12 @@ LEADPILOT_AUTOMATION_DAILY_CAP = max(0, min(50, int(os.environ.get("LEADPILOT_AU
 # Explicit opt-in for a dedicated test workspace only.
 LEADPILOT_PHASE9_TEST_WORKSPACE_ID = os.environ.get("LEADPILOT_PHASE9_TEST_WORKSPACE_ID", "")
 LEADPILOT_PHASE9_PROJECT_UUID = os.environ.get("LEADPILOT_PHASE9_PROJECT_UUID", "")
+
+
+# Password recovery is separate from CRM inquiry/agent notification email.
+# Enable only after configuring a verified sender and canonical HTTPS origin.
+CRM_PASSWORD_RESET_ENABLED = os.environ.get("CRM_PASSWORD_RESET_ENABLED", "false").lower() == "true"
+CRM_PASSWORD_RESET_BASE_URL = os.environ.get("CRM_PASSWORD_RESET_BASE_URL", "")
+CRM_PASSWORD_RESET_FROM = os.environ.get("CRM_PASSWORD_RESET_FROM", DEFAULT_FROM_EMAIL)
+CRM_PASSWORD_RESET_RESEND_API_KEY = os.environ.get("CRM_PASSWORD_RESET_RESEND_API_KEY", "")
+PASSWORD_RESET_TIMEOUT = 60 * 60
