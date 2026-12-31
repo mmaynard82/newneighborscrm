@@ -96,6 +96,11 @@ class PasswordResetRequestView(auth_views.PasswordResetView):
     email_template_name = "registration/password_reset_email.txt"
     subject_template_name = "registration/password_reset_subject.txt"
 
+    def dispatch(self, request, *args, **kwargs):
+        response = super().dispatch(request, *args, **kwargs)
+        response["Referrer-Policy"] = "same-origin"
+        return response
+
     def get_context_data(self, **kwargs):
         return {**super().get_context_data(**kwargs), "reset_available": bool(reset_origin())}
 
@@ -123,5 +128,10 @@ class PasswordResetConfirmView(auth_views.PasswordResetConfirmView):
 
     def dispatch(self, request, *args, **kwargs):
         response = super().dispatch(request, *args, **kwargs)
-        response["Referrer-Policy"] = "no-referrer"
+        # The initial URL contains a secret token; Django redirects to a
+        # token-free set-password URL before displaying the form. The form
+        # must allow same-origin referrers for HTTPS CSRF validation.
+        response["Referrer-Policy"] = (
+            "same-origin" if kwargs.get("token") == self.reset_url_token else "no-referrer"
+        )
         return response
